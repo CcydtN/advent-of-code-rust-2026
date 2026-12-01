@@ -1,47 +1,39 @@
 advent_of_code::solution!(1);
 
-use std::{cmp::Reverse, collections::BinaryHeap};
-
 use itertools::Itertools;
 
+fn parse_input(input: &str) -> Option<Vec<u64>> {
+    input.lines().map(|line| line.parse::<u64>().ok()).collect()
+}
+
 pub fn part_one(input: &str) -> Option<u64> {
-    let ids = input
-        .lines()
-        .map(|line| line.parse::<u64>().ok())
-        .collect::<Option<Vec<u64>>>()?;
+    let ids = parse_input(input)?;
     // println!("{ids:?}");
 
     let counts = ids.into_iter().counts();
     // println!("{counts:?}");
 
-    let mut heap = BinaryHeap::new();
-    for count in counts {
-        heap.push((count.1, count.0));
-    }
-    let a = heap.pop()?.1;
-    let b = heap.pop()?.1;
-    let c = heap.pop()?.1;
-    return Some(a * b * c);
+    let result = counts
+        .into_iter()
+        .k_largest_by_key(3, |&(_, count)| count)
+        .map(|(value, _)| value)
+        .product();
+    Some(result)
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let ids = input
-        .lines()
-        .map(|line| line.parse::<u64>().ok())
-        .collect::<Option<Vec<u64>>>()?;
+    let ids = parse_input(input)?;
     // println!("{ids:?}");
 
     let counts = ids.into_iter().counts();
     // println!("{counts:?}");
 
-    let mut heap = BinaryHeap::new();
-    for count in counts {
-        heap.push((Reverse(count.1), count.0));
-    }
-    let a = heap.pop()?.1;
-    let b = heap.pop()?.1;
-    let c = heap.pop()?.1;
-    return Some(a * b * c);
+    let result = counts
+        .into_iter()
+        .k_smallest_by_key(3, |&(_, count)| count)
+        .map(|(value, _)| value)
+        .product();
+    Some(result)
 }
 
 #[cfg(test)]
