@@ -31,7 +31,31 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    None
+    let counts = {
+        let mut tmp = [0; 6];
+        for c in input.trim().chars() {
+            tmp[lookup(c) as usize] += 1;
+        }
+        tmp
+    };
+
+    let magic_dests = [0u8, 5u8, 4u8, 3u8, 2u8, 1u8];
+    let mut current = 0u8;
+    let mut sum = 0u64;
+    for dest in magic_dests {
+        // dbg!(dest);
+        if counts[dest as usize] == 0 {
+            continue;
+        }
+        if dest <= current {
+            sum += (dest + 6u8 - current) as u64;
+        } else {
+            sum += (dest - current) as u64;
+        }
+        current = dest;
+        sum += 6 * (counts[dest as usize] - 1);
+    }
+    Some(sum)
 }
 
 #[cfg(test)]
@@ -40,7 +64,7 @@ mod tests {
 
     #[test]
     fn test_part_one() {
-        let input = &advent_of_code::template::read_file("examples", DAY);
+        let input = &advent_of_code::template::read_file_part("examples", DAY, 1);
         let mut lines = input.lines();
         assert_eq!(part_one(lines.next().unwrap()), Some(16));
         assert_eq!(part_one(lines.next().unwrap()), Some(11));
@@ -50,7 +74,11 @@ mod tests {
 
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        let input = &advent_of_code::template::read_file_part("examples", DAY, 2);
+        let mut lines = input.lines();
+        assert_eq!(part_two(lines.next().unwrap()), Some(32));
+        assert_eq!(part_two(lines.next().unwrap()), Some(33));
+        assert_eq!(part_two(lines.next().unwrap()), Some(55));
+        assert_eq!(part_two(lines.next().unwrap()), Some(103));
     }
 }
