@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use itertools::Itertools;
 
@@ -62,48 +62,32 @@ pub fn part_one(input: &str) -> Option<u64> {
     Some(count)
 }
 
-#[derive(Default, Hash, PartialEq, Eq, Debug)]
-struct Line {
-    center: (isize, isize),
-    vector: (isize, isize),
-}
-
-impl Line {
-    pub fn new(a: isize, b: isize, x: isize, y: isize) -> Self {
-        Line {
-            center: ((x + a) as isize, (y + b) as isize),
-            vector: ((x - a) as isize, (y - b) as isize),
-        }
-    }
-}
-
 pub fn part_two(input: &str) -> Option<u64> {
-    let width = input.trim().lines().next()?.len();
-    let mut points: Vec<(isize, isize)> = vec![];
-    let mut lines: HashMap<(isize, isize), Vec<(isize, isize)>> = HashMap::new();
-    let mut count = 0;
-    for (idx, cell) in input.trim().lines().flat_map(str::chars).enumerate() {
-        if cell != '#' {
-            continue;
-        }
-        let (a, b) = ((idx / width) as isize, (idx % width) as isize);
+    let points = input
+        .lines()
+        .enumerate()
+        .flat_map(|(row, line)| {
+            line.bytes()
+                .enumerate()
+                .filter(|&(_, cell)| cell == b'#')
+                .map(move |(column, _)| (row as isize, column as isize))
+        })
+        .collect::<Vec<_>>();
+    let point_set = points.iter().copied().collect::<HashSet<_>>();
 
-        for &(x, y) in &points {
-            let line = Line::new(a, b, x, y);
-            let entry = lines.entry(line.center).or_default();
-
-            let s = line.vector;
-            count += if entry.contains(&(s.1, -s.0)) || entry.contains(&(-s.1, s.0)) {
-                1
-            } else {
-                0
-            };
-            entry.push(line.vector);
+    let mut sides = 0;
+    for (index, &(a, b)) in points.iter().enumerate() {
+        for &(x, y) in &points[index + 1..] {
+            let (row_step, column_step) = (x - a, y - b);
+            if point_set.contains(&(a - column_step, b + row_step))
+                && point_set.contains(&(x - column_step, y + row_step))
+            {
+                sides += 1;
+            }
         }
-        points.push((a, b));
     }
-
-    Some(count)
+    // With pairs in reading order, each square matches on 1 side of each parallel pair.
+    Some(sides / 2)
 }
 
 #[cfg(test)]
