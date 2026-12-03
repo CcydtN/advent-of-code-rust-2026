@@ -1,65 +1,35 @@
 use std::collections::HashSet;
 
-use itertools::Itertools;
-
 advent_of_code::solution!(3);
 
-#[derive(Default, Debug)]
-struct Grid {
-    pub row: usize,
-    pub col: usize,
-    pub flatten: Vec<bool>,
-}
-
-impl Grid {
-    fn get(&self, row: usize, col: usize) -> Option<&bool> {
-        if row >= self.row || col >= self.col {
-            return None;
-        }
-        return self.flatten.get(row * self.col + col);
-    }
-
-    fn parse_input(input: &str) -> Option<Self> {
-        let row = input.lines().count();
-        let col = input.lines().next()?.chars().count();
-        let flatten = input
-            .lines()
-            .map(|row| row.chars())
-            .flatten()
-            .map(|cell| cell == '#')
-            .collect_vec();
-        Some(Self { row, col, flatten })
-    }
-}
-
 pub fn part_one(input: &str) -> Option<u64> {
-    let mut count = 0;
-    let grid = Grid::parse_input(input)?;
-    // dbg!(grid);
-    let col = grid.col;
-    for (x, val) in grid.flatten.iter().enumerate() {
-        if !val {
-            continue;
-        }
-        let i = x / col;
-        let j = x % col;
-        for t in 1.. {
-            let x = i + t;
-            let y = j + t;
-            let is_square = [(x, y), (i, y), (x, j)]
-                .map(|(a, b)| grid.get(a, b))
-                .into_iter()
-                .fold_options(true, |a, &b| a && b);
-            match is_square {
-                None => break,
-                Some(false) => {}
-                Some(true) => {
-                    count += 1;
-                }
+    let points = input
+        .lines()
+        .enumerate()
+        .flat_map(|(row, line)| {
+            line.bytes()
+                .enumerate()
+                .filter(|&(_, cell)| cell == b'#')
+                .map(move |(column, _)| (row as isize, column as isize))
+        })
+        .collect::<Vec<_>>();
+    let point_set = points.iter().copied().collect::<HashSet<_>>();
+
+    let mut squares = 0;
+    for (index, &(a, b)) in points.iter().enumerate() {
+        for &(x, y) in &points[index + 1..] {
+            if x != a {
+                break; // Reading order: the rest of this row is done.
+            }
+            let column_step = y - b;
+            if point_set.contains(&(a - column_step, b))
+                && point_set.contains(&(x - column_step, y))
+            {
+                squares += 1;
             }
         }
     }
-    Some(count)
+    Some(squares)
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
