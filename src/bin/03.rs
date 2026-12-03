@@ -78,30 +78,29 @@ impl Line {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
+    let row = input.trim().lines().count();
     let mut points: Vec<(isize, isize)> = vec![];
     let mut lines: HashMap<(isize, isize), Vec<(isize, isize)>> = HashMap::new();
     let mut count = 0;
-    for (a, row) in input.trim().lines().enumerate() {
-        for (b, cell) in row.chars().enumerate() {
-            if cell != '#' {
-                continue;
-            }
-            let a = a as isize;
-            let b = b as isize;
-            for &(x, y) in &points {
-                let line = Line::new(a, b, x, y);
-                let entry = lines.entry(line.center).or_default();
-
-                let s = line.vector;
-                count += if entry.contains(&(s.1, -s.0)) || entry.contains(&(-s.1, s.0)) {
-                    1
-                } else {
-                    0
-                };
-                entry.push(line.vector);
-            }
-            points.push((a, b));
+    for (idx, cell) in input.trim().lines().flat_map(str::chars).enumerate() {
+        if cell != '#' {
+            continue;
         }
+        let (a, b) = ((idx / row) as isize, (idx % row) as isize);
+
+        for &(x, y) in &points {
+            let line = Line::new(a, b, x, y);
+            let entry = lines.entry(line.center).or_default();
+
+            let s = line.vector;
+            count += if entry.contains(&(s.1, -s.0)) || entry.contains(&(-s.1, s.0)) {
+                1
+            } else {
+                0
+            };
+            entry.push(line.vector);
+        }
+        points.push((a, b));
     }
 
     Some(count)
