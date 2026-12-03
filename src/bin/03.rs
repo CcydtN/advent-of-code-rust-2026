@@ -79,40 +79,28 @@ impl Line {
 
 pub fn part_two(input: &str) -> Option<u64> {
     let mut points: Vec<(isize, isize)> = vec![];
-    for (i, row) in input.trim().lines().enumerate() {
-        for (j, cell) in row.chars().enumerate() {
+    let mut lines: HashMap<(isize, isize), Vec<(isize, isize)>> = HashMap::new();
+    let mut count = 0;
+    for (a, row) in input.trim().lines().enumerate() {
+        for (b, cell) in row.chars().enumerate() {
             if cell != '#' {
                 continue;
             }
-            points.push((i as isize, j as isize));
-        }
-    }
-    dbg!(points.len());
+            let a = a as isize;
+            let b = b as isize;
+            for &(x, y) in &points {
+                let line = Line::new(a, b, x, y);
+                let entry = lines.entry(line.center).or_default();
 
-    let mut lines: HashMap<(isize, isize), Vec<(isize, isize)>> = HashMap::new();
-    for (i, &(a, b)) in points.iter().enumerate() {
-        for &(x, y) in &points[i + 1..] {
-            let line = Line::new(a, b, x, y);
-            lines.entry(line.center).or_insert(vec![]).push(line.vector);
-        }
-    }
-    dbg!(lines.values().flatten().count());
-
-    let mut count = 0;
-
-    for slopes in lines.values() {
-        for (i, s) in slopes.iter().enumerate() {
-            let mag = s.0.pow(2) + s.1.pow(2);
-            for t in &slopes[i + 1..] {
-                if mag != t.0.pow(2) + t.1.pow(2) {
-                    continue;
-                }
-                // dot product check
-                if s.0 * t.0 != -s.1 * t.1 {
-                    continue;
-                }
-                count += 1;
+                let s = line.vector;
+                count += if entry.contains(&(s.1, -s.0)) || entry.contains(&(-s.1, s.0)) {
+                    1
+                } else {
+                    0
+                };
+                entry.push(line.vector);
             }
+            points.push((a, b));
         }
     }
 
