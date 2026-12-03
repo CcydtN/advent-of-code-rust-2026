@@ -16,7 +16,7 @@ impl Grid {
         if row >= self.row || col >= self.col {
             return None;
         }
-        return self.flatten.get(row * self.row + col);
+        return self.flatten.get(row * self.col + col);
     }
 
     fn parse_input(input: &str) -> Option<Self> {
@@ -36,13 +36,13 @@ pub fn part_one(input: &str) -> Option<u64> {
     let mut count = 0;
     let grid = Grid::parse_input(input)?;
     // dbg!(grid);
-    let row = grid.row;
+    let col = grid.col;
     for (x, val) in grid.flatten.iter().enumerate() {
         if !val {
             continue;
         }
-        let i = x / row;
-        let j = x % row;
+        let i = x / col;
+        let j = x % col;
         for t in 1.. {
             let x = i + t;
             let y = j + t;
@@ -78,7 +78,7 @@ impl Line {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let row = input.trim().lines().count();
+    let width = input.trim().lines().next()?.len();
     let mut points: Vec<(isize, isize)> = vec![];
     let mut lines: HashMap<(isize, isize), Vec<(isize, isize)>> = HashMap::new();
     let mut count = 0;
@@ -86,7 +86,7 @@ pub fn part_two(input: &str) -> Option<u64> {
         if cell != '#' {
             continue;
         }
-        let (a, b) = ((idx / row) as isize, (idx % row) as isize);
+        let (a, b) = ((idx / width) as isize, (idx % width) as isize);
 
         for &(x, y) in &points {
             let line = Line::new(a, b, x, y);
@@ -129,6 +129,14 @@ mod tests {
         assert_eq!(maps.len(), expected.len());
         for (map, squares) in maps.into_iter().zip(expected) {
             assert_eq!(part_two(map), Some(squares), "map:\n{map}");
+        }
+    }
+
+    #[test]
+    fn test_non_square_maps() {
+        for map in ["##..\n##..", "##\n##\n..\n.."] {
+            assert_eq!(part_one(map), Some(1), "map:\n{map}");
+            assert_eq!(part_two(map), Some(1), "map:\n{map}");
         }
     }
 }
