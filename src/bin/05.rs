@@ -91,16 +91,6 @@ pub fn part_one(input: &str) -> Option<u64> {
         .collect::<Result<Vec<_>>>()
         .ok()?;
 
-    let mut set = HashSet::new();
-    for op1 in &ops {
-        for op2 in &ops {
-            for op3 in &ops {
-                // dbg!(op1, op2, op3);
-                let value = op3.apply(op2.apply(op1.apply(0)));
-                set.insert(value);
-            }
-        }
-    }
     let mut stack = vec![0];
     let mut set = HashSet::new();
     set.insert(0);
