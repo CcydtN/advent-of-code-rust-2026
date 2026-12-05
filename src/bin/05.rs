@@ -21,33 +21,25 @@ impl FromStr for Op {
     type Err = anyhow::Error;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Op::try_from(s)
-    }
-}
-
-impl TryFrom<&str> for Op {
-    type Error = anyhow::Error;
-
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        if !value.starts_with('[') && value.ends_with(']') {
+        if !s.starts_with('[') && s.ends_with(']') {
             return Err(anyhow!("Missing bracket"));
         }
-        let value = &value[1..value.len() - 1];
+        let value = &s[1..s.len() - 1];
         if value == "oct" {
-            return Ok(Self::Oct);
+            return Ok(Op::Oct);
         }
         if value == "bksp" {
-            return Ok(Self::Bksp);
+            return Ok(Op::Bksp);
         }
         if value.starts_with('*') {
-            return Ok(Self::Mul(value[1..].parse::<u64>()?));
+            return Ok(Op::Mul(value[1..].parse::<u64>()?));
         }
         if value.starts_with('/') {
-            return Ok(Self::Div(value[1..].parse::<u64>()?));
+            return Ok(Op::Div(value[1..].parse::<u64>()?));
         }
         if value.contains("->") {
             let t: [_; 2] = value.splitn(2, "->").collect_array().unwrap();
-            return Ok(Self::Replace(t[0].parse()?, t[1].parse()?));
+            return Ok(Op::Replace(t[0].parse()?, t[1].parse()?));
         }
         if let Ok(val) = value.parse::<u64>() {
             return Ok(Enter(val));
