@@ -1,7 +1,97 @@
+use std::{collections::HashSet, str::FromStr};
+
+use anyhow::{Result, anyhow};
+use itertools::Itertools;
+
+use crate::Op::Enter;
+
 advent_of_code::solution!(5);
 
+#[derive(Debug)]
+enum Op {
+    Enter(u64),
+    Mul(u64),
+    Div(u64),
+    Replace(String, String),
+    Oct,
+    Bksp,
+}
+
+impl FromStr for Op {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Op::try_from(s)
+    }
+}
+
+impl TryFrom<&str> for Op {
+    type Error = anyhow::Error;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        if !value.starts_with('[') && value.ends_with(']') {
+            return Err(anyhow!("Missing bracket"));
+        }
+        let value = &value[1..value.len() - 1];
+        if value == "oct" {
+            return Ok(Self::Oct);
+        }
+        if value == "bksp" {
+            return Ok(Self::Bksp);
+        }
+        if value.starts_with('*') {
+            return Ok(Self::Mul(value[1..].parse::<u64>()?));
+        }
+        if value.starts_with('/') {
+            return Ok(Self::Div(value[1..].parse::<u64>()?));
+        }
+        if value.contains("->") {
+            let t: [_; 2] = value.splitn(2, "->").collect_array().unwrap();
+            return Ok(Self::Replace(t[0].to_string(), t[1].to_string()));
+        }
+        if let Ok(val) = value.parse::<u64>() {
+            return Ok(Enter(val));
+        }
+        Err(anyhow!("No matching branch"))
+    }
+}
+
+impl Op {
+    fn apply(&self, input: u64) -> u64 {
+        match self {
+            Enter(v) => input * 10 + v,
+            Op::Mul(v) => input * v,
+            Op::Div(v) => input / v,
+            Op::Replace(a, b) => format!("{input}")
+                .replace(&format!("{a}"), &format!("{b}"))
+                .parse()
+                .unwrap(),
+            Op::Oct => format!("{input:o}").parse().unwrap(),
+            Op::Bksp => input / 10,
+        }
+    }
+}
+
 pub fn part_one(input: &str) -> Option<u64> {
-    None
+    let tokens = input.split_whitespace().collect_vec();
+    // dbg!(tokens);
+    let ops = tokens
+        .into_iter()
+        .map(|v| v.parse::<Op>())
+        .collect::<Result<Vec<_>>>()
+        .ok()?;
+
+    let mut set = HashSet::new();
+    for op1 in &ops {
+        for op2 in &ops {
+            for op3 in &ops {
+                // dbg!(op1, op2, op3);
+                let value = op3.apply(op2.apply(op1.apply(0)));
+                set.insert(value);
+            }
+        }
+    }
+    Some(set.into_iter().sum())
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
@@ -15,7 +105,7 @@ mod tests {
     #[test]
     fn test_part_one() {
         let result = part_one(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(4268));
     }
 
     #[test]
