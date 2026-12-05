@@ -95,7 +95,29 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    None
+    let tokens = input.split_whitespace().collect_vec();
+    // dbg!(tokens);
+    let ops = tokens
+        .into_iter()
+        .map(|v| v.parse::<Op>())
+        .collect::<Result<Vec<_>>>()
+        .ok()?;
+
+    let mut stack = vec![0];
+    let mut set = HashSet::new();
+    set.insert(0);
+    while let Some(input) = stack.pop() {
+        for op in &ops {
+            let output = op.apply(input);
+            if output > 9999 {
+                continue;
+            }
+            if set.insert(output) {
+                stack.push(output);
+            }
+        }
+    }
+    Some(set.into_iter().sum())
 }
 
 #[cfg(test)]
@@ -111,6 +133,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(35332647));
     }
 }
