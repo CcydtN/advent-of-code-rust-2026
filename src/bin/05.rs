@@ -76,7 +76,17 @@ impl Op {
                 }
                 t
             }
-            Op::Oct => format!("{input:o}").parse().unwrap(),
+            Op::Oct => {
+                let mut t = 0;
+                let mut pow = 1;
+                while input != 0 {
+                    let v = input % 8;
+                    t += v * pow;
+                    input /= 8;
+                    pow *= 10;
+                }
+                t
+            }
             Op::Bksp => input / 10,
         }
     }
