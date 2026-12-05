@@ -91,6 +91,21 @@ pub fn part_one(input: &str) -> Option<u64> {
             }
         }
     }
+    let mut stack = vec![0];
+    let mut set = HashSet::new();
+    set.insert(0);
+    for _ in 0..3 {
+        let mut next = vec![];
+        for input in stack {
+            for op in &ops {
+                let output = op.apply(input);
+                if set.insert(output) {
+                    next.push(output);
+                }
+            }
+        }
+        stack = next;
+    }
     Some(set.into_iter().sum())
 }
 
