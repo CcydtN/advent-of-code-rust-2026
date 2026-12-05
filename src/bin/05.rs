@@ -12,7 +12,7 @@ enum Op {
     Enter(u64),
     Mul(u64),
     Div(u64),
-    Replace(String, String),
+    Replace(u64, u64),
     Oct,
     Bksp,
 }
@@ -47,7 +47,7 @@ impl TryFrom<&str> for Op {
         }
         if value.contains("->") {
             let t: [_; 2] = value.splitn(2, "->").collect_array().unwrap();
-            return Ok(Self::Replace(t[0].to_string(), t[1].to_string()));
+            return Ok(Self::Replace(t[0].parse()?, t[1].parse()?));
         }
         if let Ok(val) = value.parse::<u64>() {
             return Ok(Enter(val));
@@ -57,15 +57,25 @@ impl TryFrom<&str> for Op {
 }
 
 impl Op {
-    fn apply(&self, input: u64) -> u64 {
+    fn apply(&self, mut input: u64) -> u64 {
         match self {
             Enter(v) => input * 10 + v,
             Op::Mul(v) => input * v,
             Op::Div(v) => input / v,
-            Op::Replace(a, b) => format!("{input}")
-                .replace(&format!("{a}"), &format!("{b}"))
-                .parse()
-                .unwrap(),
+            Op::Replace(a, b) => {
+                if a == &0 && input == 0 {
+                    return *b;
+                }
+                let mut t = 0;
+                let mut pow = 1;
+                while input != 0 {
+                    let v = input % 10;
+                    t += if &v == a { *b } else { v } * pow;
+                    input /= 10;
+                    pow *= 10;
+                }
+                t
+            }
             Op::Oct => format!("{input:o}").parse().unwrap(),
             Op::Bksp => input / 10,
         }
