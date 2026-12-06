@@ -122,19 +122,18 @@ pub fn part_two(input: &str) -> Option<String> {
 
     // Signed: dist_a - dist_b is negative for lights closer to corner B.
     let side = neighbors.len().isqrt() as i64;
-    let mut coordinate = HashMap::<u64, (i64, i64)>::new();
-    for &id in neighbors.keys() {
+    let local = |id: u64| -> Option<(i64, i64)> {
         let dist_a = *dist1.get(&id)? as i64;
         let dist_b = *dist2.get(&id)? as i64;
         let x = (dist_a - dist_b + side - 1) / 2;
-        coordinate.insert(id, (x, dist_a - x));
-    }
+        Some((x, dist_a - x))
+    };
 
     let [anchor_1, anchor_2, anchor_3] = anchors();
-    let local_1 = *coordinate.get(&1)?;
-    let local_2 = *coordinate.get(&2)?;
-    let local_3 = *coordinate.get(&3)?;
-    let target_local = *coordinate.get(&target_id())?;
+    let local_1 = local(1)?;
+    let local_2 = local(2)?;
+    let local_3 = local(3)?;
+    let target_local = local(target_id())?;
 
     // Vectors from light 1 cancel the shift. Solve M*v = w for v = (a,b), (c,d) in the layout
     // and w = (p,q), (r,s) on the real grid, so M = W * V^-1. M is the rotation or flip.
