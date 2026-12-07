@@ -4,15 +4,6 @@ use scan_fmt::scan_fmt;
 
 advent_of_code::solution!(7);
 
-// A is at 10606,13707
-// B is +17,-161 from A
-// C is -91,+60 from D
-// E is at 10379,13888
-// G is +0,-0 from H
-// SHOVEL is between F and C
-// F is at 9960,13817
-// D is between E and B
-
 #[derive(Debug, Clone)]
 enum Hint {
     Exact(i64, i64),
@@ -46,10 +37,10 @@ pub fn part_one(input: &str) -> Option<String> {
     for line in input.lines() {
         if let Ok((id, x, y)) = scan_fmt!(line, "{} is at {},{}", String, i64, i64) {
             map.insert(id, Hint::Exact(x, y));
-        } else if let Ok((id, x, y, from)) =
+        } else if let Ok((id, i, j, from)) =
             scan_fmt!(line, "{} is {},{} from {}", String, i64, i64, String)
         {
-            map.insert(id, Hint::From(from, x, y));
+            map.insert(id, Hint::From(from, i, j));
         } else if let Ok((id, a, b)) =
             scan_fmt!(line, "{} is between {} and {}", String, String, String)
         {
