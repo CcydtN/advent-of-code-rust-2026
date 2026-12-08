@@ -1,4 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+use itertools::Itertools;
 
 advent_of_code::solution!(7);
 
@@ -62,16 +64,17 @@ pub fn part_one(input: &str) -> Option<String> {
 pub fn part_two(input: &str) -> Option<String> {
     let hints: Vec<_> = input.lines().map(parse).collect();
 
-    let mut symbols: Vec<&str> = hints
+    let symbols: Vec<&str> = hints
         .iter()
         .flat_map(|(id, hint)| match hint {
             Hint::Exact(..) => vec![id.as_str()],
             Hint::From(from, ..) => vec![id.as_str(), from],
             Hint::Between(a, b) => vec![id.as_str(), a, b],
         })
-        .collect();
-    symbols.sort();
-    symbols.dedup();
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect_vec();
+
     let symbol_count = symbols.len();
     let column = |name: &str| symbols.binary_search(&name).unwrap();
 
