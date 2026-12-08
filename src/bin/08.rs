@@ -24,43 +24,60 @@ impl FromStr for Input {
     }
 }
 
+fn resolve(seed: &[u8], position: usize) -> u8 {
+    if position <= seed.len() {
+        return seed[position - 1];
+    }
+    let mut start = 0;
+    let mut end = seed.len();
+    let mut count = 0;
+    while end < position {
+        count += 1;
+        start = end;
+        end = start + count;
+    }
+    // dbg!(position, start, end, count);
+    resolve(seed, count + end - position)
+}
+
 pub fn part_one(input: &str) -> Option<String> {
     let input = input.parse::<Input>().ok()?;
     // dbg!(&input);
-    let mut tmp = (0..input.seed.len()).collect_vec();
-
-    // (n * (n+1)) / 2 = len
-    let magic_num = (input.start + input.len) * 2;
-    let n = match (1..magic_num.isqrt())
-        .collect_vec()
-        .binary_search(&magic_num)
-    {
-        Ok(val) => val + 1,
-        Err(val) => val + 1,
-    };
-
-    for i in 0..n {
-        for j in (0..i + 1).rev() {
-            tmp.push(tmp[i + j]);
-        }
-    }
-    // dbg!(&tmp);
     let bytes = input.seed.as_bytes();
     Some(
-        tmp[input.start - 1..input.start + input.len - 1]
-            .into_iter()
-            .map(|&i| bytes[i] as char)
+        (input.start..input.start + input.len)
+            .map(|v| resolve(bytes, v) as char)
             .collect::<String>(),
     )
 }
 
 pub fn part_two(input: &str) -> Option<String> {
-    None
+    let input = {
+        let mut tmp = input.parse::<Input>().ok()?;
+        tmp.start += 100000000000000;
+        tmp
+    };
+    let bytes = input.seed.as_bytes();
+    Some(
+        (input.start..input.start + input.len)
+            .map(|v| resolve(bytes, v) as char)
+            .collect::<String>(),
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_resolve() {
+        for (pos, &expect) in (6..=8).zip("acb".as_bytes()) {
+            assert_eq!(resolve("abcde".as_bytes(), pos), expect)
+        }
+        for (pos, &expect) in (60..68).zip("dceacbed".as_bytes()) {
+            assert_eq!(resolve("abcde".as_bytes(), pos), expect)
+        }
+    }
 
     #[test]
     fn test_part_one() {
@@ -71,6 +88,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some("edebcaac".to_string()));
     }
 }
