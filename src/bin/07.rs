@@ -82,12 +82,12 @@ pub fn part_two(input: &str) -> Option<String> {
     matrix.reserve(line_count);
     let symbol_count = symbols.len();
     for line in input.lines() {
-        let mut row = vec![0; symbol_count + 2];
+        let mut row = vec![0i128; symbol_count + 2];
         if let Ok((id, x, y)) = scan_fmt!(line, "{} is at {},{}", String, i64, i64) {
             let pos = symbols.binary_search(&id).unwrap();
             row[pos] = 1;
-            row[symbol_count] = x;
-            row[symbol_count + 1] = y;
+            row[symbol_count] = i128::from(x);
+            row[symbol_count + 1] = i128::from(y);
         } else if let Ok((to, i, j, from)) =
             scan_fmt!(line, "{} is {},{} from {}", String, i64, i64, String)
         {
@@ -95,8 +95,8 @@ pub fn part_two(input: &str) -> Option<String> {
             row[pos] = -1;
             let pos = symbols.binary_search(&to).unwrap();
             row[pos] = 1;
-            row[symbol_count] = i;
-            row[symbol_count + 1] = j;
+            row[symbol_count] = i128::from(i);
+            row[symbol_count + 1] = i128::from(j);
         } else if let Ok((id, a, b)) =
             scan_fmt!(line, "{} is between {} and {}", String, String, String)
         {
@@ -111,7 +111,58 @@ pub fn part_two(input: &str) -> Option<String> {
         }
         matrix.push(row);
     }
-    None
+
+    let pivot_rows = eliminate(&mut matrix, symbol_count);
+    let target = symbols.binary_search(&"X".to_string()).ok()?;
+    let row = &matrix[pivot_rows[target]?];
+    // A non-zero entry in another symbol column means X depends on a free symbol.
+    if (0..symbol_count).any(|column| column != target && row[column] != 0) {
+        return None;
+    }
+    let pivot = row[target];
+    Some(format!(
+        "{},{}",
+        row[symbol_count] / pivot,
+        row[symbol_count + 1] / pivot
+    ))
+}
+
+/// Integer Gauss-Jordan elimination on an augmented matrix. Each updated row is divided
+/// by its gcd, because the entries of plain fraction-free elimination overflow `i128` on
+/// the real input (800+ symbols).
+/// Returns, for each symbol column, the row that holds its pivot, or None for a free symbol.
+fn eliminate(matrix: &mut [Vec<i128>], symbol_count: usize) -> Vec<Option<usize>> {
+    let mut pivot_rows = vec![None; symbol_count];
+    let mut next_row = 0;
+    for column in 0..symbol_count {
+        let Some(found) = (next_row..matrix.len()).find(|&row| matrix[row][column] != 0) else {
+            continue;
+        };
+        matrix.swap(next_row, found);
+        let pivot = matrix[next_row][column];
+        for row in 0..matrix.len() {
+            let factor = matrix[row][column]; // saved: this cell is overwritten below
+            if row == next_row || factor == 0 {
+                continue;
+            }
+            let mut divisor = 0;
+            for cell in 0..matrix[row].len() {
+                let value = pivot * matrix[row][cell] - factor * matrix[next_row][cell];
+                matrix[row][cell] = value;
+                divisor = gcd(divisor, value.abs());
+            }
+            if divisor > 1 {
+                matrix[row].iter_mut().for_each(|value| *value /= divisor);
+            }
+        }
+        pivot_rows[column] = Some(next_row);
+        next_row += 1;
+    }
+    pivot_rows
+}
+
+fn gcd(a: i128, b: i128) -> i128 {
+    if b == 0 { a } else { gcd(b, a % b) }
 }
 
 #[cfg(test)]
