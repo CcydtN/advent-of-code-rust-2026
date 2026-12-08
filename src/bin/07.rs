@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::HashMap;
 
 use itertools::Itertools;
 
@@ -71,9 +71,9 @@ pub fn part_two(input: &str) -> Option<String> {
             Hint::From(from, ..) => vec![id.as_str(), from],
             Hint::Between(a, b) => vec![id.as_str(), a, b],
         })
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect_vec();
+        .sorted()
+        .dedup()
+        .collect();
 
     let symbol_count = symbols.len();
     let column = |name: &str| symbols.binary_search(&name).unwrap();
