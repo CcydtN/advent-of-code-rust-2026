@@ -54,7 +54,63 @@ pub fn part_one(input: &str) -> Option<String> {
     Some(format!("{x},{y}"))
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
+pub fn part_two(input: &str) -> Option<String> {
+    let mut symbols = vec![];
+    for line in input.lines() {
+        if let Ok((id, x, y)) = scan_fmt!(line, "{} is at {},{}", String, i64, i64) {
+            symbols.push(id.to_string());
+        } else if let Ok((id, i, j, from)) =
+            scan_fmt!(line, "{} is {},{} from {}", String, i64, i64, String)
+        {
+            symbols.push(id.to_string());
+            symbols.push(from.to_string());
+        } else if let Ok((id, a, b)) =
+            scan_fmt!(line, "{} is between {} and {}", String, String, String)
+        {
+            symbols.push(id.to_string());
+            symbols.push(a.to_string());
+            symbols.push(b.to_string());
+        } else {
+            panic!();
+        }
+    }
+    symbols.sort();
+    symbols.dedup();
+
+    let mut matrix = vec![];
+    let line_count = input.lines().count();
+    matrix.reserve(line_count);
+    let symbol_count = symbols.len();
+    for line in input.lines() {
+        let mut row = vec![0; symbol_count + 2];
+        if let Ok((id, x, y)) = scan_fmt!(line, "{} is at {},{}", String, i64, i64) {
+            let pos = symbols.binary_search(&id).unwrap();
+            row[pos] = 1;
+            row[symbol_count] = x;
+            row[symbol_count + 1] = y;
+        } else if let Ok((to, i, j, from)) =
+            scan_fmt!(line, "{} is {},{} from {}", String, i64, i64, String)
+        {
+            let pos = symbols.binary_search(&from).unwrap();
+            row[pos] = -1;
+            let pos = symbols.binary_search(&to).unwrap();
+            row[pos] = 1;
+            row[symbol_count] = i;
+            row[symbol_count + 1] = j;
+        } else if let Ok((id, a, b)) =
+            scan_fmt!(line, "{} is between {} and {}", String, String, String)
+        {
+            let pos = symbols.binary_search(&id).unwrap();
+            row[pos] = -2;
+            let pos = symbols.binary_search(&a).unwrap();
+            row[pos] = 1;
+            let pos = symbols.binary_search(&b).unwrap();
+            row[pos] = 1;
+        } else {
+            panic!();
+        }
+        matrix.push(row);
+    }
     None
 }
 
