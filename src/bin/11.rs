@@ -41,8 +41,12 @@ pub fn part_two(input: &str) -> Option<usize> {
     for line in input.lines().rev() {
         let words = line.split_whitespace().collect_vec();
         let (update, condition) = match &words[..] {
-            [update @ .., "if", "acc", ">", other] => (update, Some((true, other.parse::<i64>().unwrap()))),
-            [update @ .., "if", "acc", "<", other] => (update, Some((false, other.parse::<i64>().unwrap()))),
+            [update @ .., "if", "acc", ">", other] => {
+                (update, Some((true, other.parse::<i64>().unwrap())))
+            }
+            [update @ .., "if", "acc", "<", other] => {
+                (update, Some((false, other.parse::<i64>().unwrap())))
+            }
             update => (update, None),
         };
         let reverse = get_reverse(update);
@@ -63,7 +67,12 @@ pub fn part_two(input: &str) -> Option<usize> {
         };
         ranges = merge(ranges);
     }
-    Some(ranges.iter().map(|&(low, high)| (high - low + 1) as usize).sum())
+    Some(
+        ranges
+            .iter()
+            .map(|&(low, high)| (high - low + 1) as usize)
+            .sum(),
+    )
 }
 
 /// Reverse of one update line, as the map `x -> sign * x + offset`.
