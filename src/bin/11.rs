@@ -1,4 +1,5 @@
 use core::panic;
+use std::collections::HashSet;
 
 use itertools::Itertools;
 
@@ -33,8 +34,70 @@ fn apply_accumulator(acc: &mut i64, arg1: &str, sign: &str, arg2: &str) {
     }
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
-    None
+pub fn part_two(input: &str) -> Option<usize> {
+    let mut accs = HashSet::new();
+    accs.insert(2026);
+    for line in input.lines().rev() {
+        let words = line.split_whitespace().collect_vec();
+        match &words[..] {
+            [accumulator @ .., "if", "acc", ">", other] => {
+                let mut next = HashSet::new();
+                let other = other.parse().unwrap();
+                let reverse_accumulator = get_reverse(accumulator);
+                for acc in accs.into_iter() {
+                    if acc <= other {
+                        next.insert(acc);
+                    }
+                    let acc = reverse_accumulator(acc);
+                    if acc > other {
+                        next.insert(acc);
+                    }
+                }
+                accs = next;
+            }
+            [accumulator @ .., "if", "acc", "<", other] => {
+                let mut next = HashSet::new();
+                let other = other.parse().unwrap();
+                let reverse_accumulator = get_reverse(accumulator);
+                for acc in accs.into_iter() {
+                    if acc >= other {
+                        next.insert(acc);
+                    }
+                    let acc = reverse_accumulator(acc);
+                    if acc < other {
+                        next.insert(acc);
+                    }
+                }
+                accs = next;
+            }
+            [accumulator @ ..] => {
+                let reverse_accumulator = get_reverse(accumulator);
+                accs = accs.into_iter().map(reverse_accumulator).collect();
+            }
+        }
+        // dbg!(&accs);
+    }
+    // dbg!(&accs, &accs.len());
+    // None
+    Some(accs.len())
+}
+
+fn get_reverse(accumulator: &[&str]) -> Box<dyn Fn(i64) -> i64> {
+    match accumulator {
+        ["acc", "=", "acc", "+", other] | ["acc", "=", other, "+", "acc"] => {
+            let other: i64 = other.parse().unwrap();
+            Box::new(move |acc| acc - other)
+        }
+        ["acc", "=", "acc", "-", other] => {
+            let other: i64 = other.parse().unwrap();
+            Box::new(move |acc| acc + other)
+        }
+        ["acc", "=", other, "-", "acc"] => {
+            let other: i64 = other.parse().unwrap();
+            Box::new(move |acc| other - acc)
+        }
+        _ => panic!(),
+    }
 }
 
 #[cfg(test)]
@@ -50,6 +113,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(40));
     }
 }
