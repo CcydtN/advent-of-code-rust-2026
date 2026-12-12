@@ -1,5 +1,4 @@
 use core::panic;
-use std::collections::HashSet;
 
 use itertools::Itertools;
 
@@ -34,70 +33,74 @@ fn apply_accumulator(acc: &mut i64, arg1: &str, sign: &str, arg2: &str) {
     }
 }
 
+/// Inclusive on both ends.
+type Range = (i64, i64);
+
 pub fn part_two(input: &str) -> Option<usize> {
-    let mut accs = HashSet::new();
-    accs.insert(2026);
+    let mut ranges: Vec<Range> = vec![(2026, 2026)];
     for line in input.lines().rev() {
         let words = line.split_whitespace().collect_vec();
-        match &words[..] {
-            [accumulator @ .., "if", "acc", ">", other] => {
-                let mut next = HashSet::new();
-                let other = other.parse().unwrap();
-                let reverse_accumulator = get_reverse(accumulator);
-                for acc in accs.into_iter() {
-                    if acc <= other {
-                        next.insert(acc);
-                    }
-                    let acc = reverse_accumulator(acc);
-                    if acc > other {
-                        next.insert(acc);
-                    }
-                }
-                accs = next;
-            }
-            [accumulator @ .., "if", "acc", "<", other] => {
-                let mut next = HashSet::new();
-                let other = other.parse().unwrap();
-                let reverse_accumulator = get_reverse(accumulator);
-                for acc in accs.into_iter() {
-                    if acc >= other {
-                        next.insert(acc);
-                    }
-                    let acc = reverse_accumulator(acc);
-                    if acc < other {
-                        next.insert(acc);
-                    }
-                }
-                accs = next;
-            }
-            [accumulator @ ..] => {
-                let reverse_accumulator = get_reverse(accumulator);
-                accs = accs.into_iter().map(reverse_accumulator).collect();
-            }
-        }
-        // dbg!(&accs);
+        let (update, condition) = match &words[..] {
+            [update @ .., "if", "acc", ">", other] => (update, Some((true, other.parse::<i64>().unwrap()))),
+            [update @ .., "if", "acc", "<", other] => (update, Some((false, other.parse::<i64>().unwrap()))),
+            update => (update, None),
+        };
+        let reverse = get_reverse(update);
+        let moved = ranges.iter().map(|&range| apply(reverse, range));
+        ranges = match condition {
+            None => moved.collect(),
+            // A value is a start if it was kept (condition false) or if it moved here (condition true).
+            Some((true, other)) => ranges
+                .iter()
+                .filter_map(|&range| clip(range, i64::MIN, other))
+                .chain(moved.filter_map(|range| clip(range, other + 1, i64::MAX)))
+                .collect(),
+            Some((false, other)) => ranges
+                .iter()
+                .filter_map(|&range| clip(range, other, i64::MAX))
+                .chain(moved.filter_map(|range| clip(range, i64::MIN, other - 1)))
+                .collect(),
+        };
+        ranges = merge(ranges);
     }
-    // dbg!(&accs, &accs.len());
-    // None
-    Some(accs.len())
+    Some(ranges.iter().map(|&(low, high)| (high - low + 1) as usize).sum())
 }
 
-fn get_reverse(accumulator: &[&str]) -> Box<dyn Fn(i64) -> i64> {
-    match accumulator {
+/// Reverse of one update line, as the map `x -> sign * x + offset`.
+fn get_reverse(update: &[&str]) -> (i64, i64) {
+    match update {
         ["acc", "=", "acc", "+", other] | ["acc", "=", other, "+", "acc"] => {
-            let other: i64 = other.parse().unwrap();
-            Box::new(move |acc| acc - other)
+            (1, -other.parse::<i64>().unwrap())
         }
-        ["acc", "=", "acc", "-", other] => {
-            let other: i64 = other.parse().unwrap();
-            Box::new(move |acc| acc + other)
-        }
-        ["acc", "=", other, "-", "acc"] => {
-            let other: i64 = other.parse().unwrap();
-            Box::new(move |acc| other - acc)
-        }
+        ["acc", "=", "acc", "-", other] => (1, other.parse().unwrap()),
+        ["acc", "=", other, "-", "acc"] => (-1, other.parse().unwrap()),
         _ => panic!(),
     }
+}
+
+fn apply((sign, offset): (i64, i64), (low, high): Range) -> Range {
+    if sign == 1 {
+        (low + offset, high + offset)
+    } else {
+        (offset - high, offset - low)
+    }
+}
+
+fn clip((low, high): Range, from: i64, to: i64) -> Option<Range> {
+    let (low, high) = (low.max(from), high.min(to));
+    (low <= high).then_some((low, high))
+}
+
+fn merge(mut ranges: Vec<Range>) -> Vec<Range> {
+    ranges.sort_unstable();
+    let mut merged: Vec<Range> = Vec::with_capacity(ranges.len());
+    for (low, high) in ranges {
+        match merged.last_mut() {
+            Some(last) if low <= last.1 + 1 => last.1 = last.1.max(high),
+            _ => merged.push((low, high)),
+        }
+    }
+    merged
 }
 
 #[cfg(test)]
