@@ -105,9 +105,10 @@ fn propagate(states: &mut [Vec<Cell>], mut pending: Vec<(usize, usize)>) -> Opti
     let cols = states[0].len();
     while let Some((i, j)) = pending.pop() {
         for (toward, back, step_row, step_col) in DIRECTIONS {
-            let (Some(next_i), Some(next_j)) =
-                (i.checked_add_signed(step_row), j.checked_add_signed(step_col))
-            else {
+            let (Some(next_i), Some(next_j)) = (
+                i.checked_add_signed(step_row),
+                j.checked_add_signed(step_col),
+            ) else {
                 continue;
             };
             if next_i >= rows || next_j >= cols {
@@ -131,8 +132,9 @@ fn propagate(states: &mut [Vec<Cell>], mut pending: Vec<(usize, usize)>) -> Opti
     Some(())
 }
 
-pub fn part_one(input: &str) -> Option<u64> {
-    let mut board = input
+/// Parses the board and applies every constraint that follows from the neighbours.
+fn read_states(input: &str) -> Option<Vec<Vec<Cell>>> {
+    let board = input
         .lines()
         .map(|row| row.as_bytes().to_vec())
         .collect_vec();
@@ -144,10 +146,12 @@ pub fn part_one(input: &str) -> Option<u64> {
         .iter()
         .map(|row| {
             row.iter()
-                .map(|tile| match LETTERS.iter().position(|letter| letter == tile) {
-                    Some(pos) => Cell::Done(ENCODES[pos]),
-                    None => Cell::default(),
-                })
+                .map(
+                    |tile| match LETTERS.iter().position(|letter| letter == tile) {
+                        Some(pos) => Cell::Done(ENCODES[pos]),
+                        None => Cell::default(),
+                    },
+                )
                 .collect()
         })
         .collect();
@@ -174,20 +178,120 @@ pub fn part_one(input: &str) -> Option<u64> {
 
     let all = (0..rows).cartesian_product(0..cols).collect_vec();
     propagate(&mut states, all)?;
+    Some(states)
+}
 
-    // Only the cells with one option left are filled in. The others stay '.'.
-    for (i, row) in states.iter().enumerate() {
-        for (j, cell) in row.iter().enumerate() {
-            if let Cell::Done(encoding) = cell {
-                board[i][j] = LETTERS[ENCODES.iter().position(|known| known == encoding)?];
-            }
+/// Print time of the known tiles. The cells that are still open stay '.'.
+fn score(states: &[Vec<Cell>]) -> Option<u64> {
+    let mut board = vec![];
+    for row in states {
+        let mut letters = vec![];
+        for cell in row {
+            letters.push(match cell {
+                Cell::Done(encoding) => {
+                    LETTERS[ENCODES.iter().position(|known| known == encoding)?]
+                }
+                Cell::Unknow(_) => b'.',
+            });
         }
+        board.push(letters);
     }
     Some(get_score(&board))
 }
 
+pub fn part_one(input: &str) -> Option<u64> {
+    score(&read_states(input)?)
+}
+
 pub fn part_two(input: &str) -> Option<u64> {
+    let states = read_states(input)?;
+    let trace_count = states
+        .iter()
+        .flatten()
+        .filter(|cell| !matches!(cell, Cell::Done(0)))
+        .count();
+    score(&search(states, trace_count)?)
+}
+
+/// Backtracking: fix the cell with the fewest options, propagate, and go back if that fails.
+fn search(states: Vec<Vec<Cell>>, trace_count: usize) -> Option<Vec<Vec<Cell>>> {
+    if has_short_loop(&states, trace_count) {
+        return None;
+    }
+    let open = states
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| row.iter().enumerate().map(move |(j, cell)| (i, j, cell)))
+        .filter_map(|(i, j, cell)| match cell {
+            Cell::Unknow(items) => Some((items.len(), i, j)),
+            Cell::Done(_) => None,
+        })
+        .min();
+    let Some((_, i, j)) = open else {
+        return Some(states);
+    };
+    for option in states[i][j].options().to_vec() {
+        let mut trial = states.clone();
+        trial[i][j] = Cell::Done(option);
+        if propagate(&mut trial, vec![(i, j)]).is_some() {
+            if let Some(solution) = search(trial, trace_count) {
+                return Some(solution);
+            }
+        }
+    }
     None
+}
+
+/// True if the known traces already close a loop that leaves some trace outside it.
+fn has_short_loop(states: &[Vec<Cell>], trace_count: usize) -> bool {
+    let rows = states.len();
+    let cols = states[0].len();
+    let mut seen = vec![vec![false; cols]; rows];
+    for i in 0..rows {
+        for j in 0..cols {
+            let Cell::Done(first) = &states[i][j] else {
+                continue;
+            };
+            let first = *first;
+            if first == 0 || seen[i][j] {
+                continue;
+            }
+            // Walk along the trace, leaving each tile through the side it was not entered from.
+            let mut position = (i, j);
+            let mut toward = first & first.wrapping_neg(); // lowest set bit
+            let mut length = 0;
+            loop {
+                seen[position.0][position.1] = true;
+                length += 1;
+                let &(_, back, step_row, step_col) = DIRECTIONS
+                    .iter()
+                    .find(|direction| direction.0 == toward)
+                    .unwrap();
+                let (Some(next_i), Some(next_j)) = (
+                    position.0.checked_add_signed(step_row),
+                    position.1.checked_add_signed(step_col),
+                ) else {
+                    break;
+                };
+                let Some(Cell::Done(encoding)) = states.get(next_i).and_then(|row| row.get(next_j))
+                else {
+                    break;
+                };
+                if (next_i, next_j) == (i, j) {
+                    if length < trace_count {
+                        return true;
+                    }
+                    break;
+                }
+                if seen[next_i][next_j] {
+                    break;
+                }
+                position = (next_i, next_j);
+                toward = *encoding & !back;
+            }
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -217,7 +321,13 @@ mod tests {
 
     #[test]
     fn test_part_two() {
-        let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        let result = part_two(&&advent_of_code::template::read_file_part(
+            "examples", DAY, 2,
+        ));
+        assert_eq!(result, Some(2663193));
+        let result = part_two(&&advent_of_code::template::read_file_part(
+            "examples", DAY, 3,
+        ));
+        assert_eq!(result, Some(662985));
     }
 }
