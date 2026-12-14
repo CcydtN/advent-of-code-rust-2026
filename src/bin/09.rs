@@ -100,7 +100,12 @@ impl Default for Cell {
 
 /// Makes neighbours agree: a pipe points at a neighbour only if the neighbour points back.
 /// Returns None if some cell has no option left.
-fn propagate(states: &mut [Vec<Cell>], mut pending: Vec<(usize, usize)>) -> Option<()> {
+/// Each changed cell is pushed to `undo` before the change, so the caller can restore the board.
+fn propagate(
+    states: &mut [Vec<Cell>],
+    mut pending: Vec<(usize, usize)>,
+    undo: &mut Vec<(usize, usize, Cell)>,
+) -> Option<()> {
     let rows = states.len();
     let cols = states[0].len();
     while let Some((i, j)) = pending.pop() {
@@ -117,14 +122,19 @@ fn propagate(states: &mut [Vec<Cell>], mut pending: Vec<(usize, usize)>) -> Opti
             let options = states[i][j].options();
             let can_connect = options.iter().any(|option| option & toward != 0);
             let can_stay_open = options.iter().any(|option| option & toward == 0);
-            let changed = states[next_i][next_j].retain(|option| {
+            let keep = |option: usize| {
                 if option & back != 0 {
                     can_connect
                 } else {
                     can_stay_open
                 }
-            })?;
-            if changed {
+            };
+            let cell = &mut states[next_i][next_j];
+            if cell.options().iter().all(|&option| keep(option)) {
+                continue;
+            }
+            undo.push((next_i, next_j, cell.clone()));
+            if cell.retain(keep)? {
                 pending.push((next_i, next_j));
             }
         }
@@ -177,7 +187,7 @@ fn read_states(input: &str) -> Option<Vec<Vec<Cell>>> {
     }
 
     let all = (0..rows).cartesian_product(0..cols).collect_vec();
-    propagate(&mut states, all)?;
+    propagate(&mut states, all, &mut Vec::new())?;
     Some(states)
 }
 
@@ -204,19 +214,23 @@ pub fn part_one(input: &str) -> Option<u64> {
 }
 
 pub fn part_two(input: &str) -> Option<u64> {
-    let states = read_states(input)?;
+    let mut states = read_states(input)?;
     let trace_count = states
         .iter()
         .flatten()
         .filter(|cell| !matches!(cell, Cell::Done(0)))
         .count();
-    score(&search(states, trace_count)?)
+    if !search(&mut states, trace_count) {
+        return None;
+    }
+    score(&states)
 }
 
 /// Backtracking: fix the cell with the fewest options, propagate, and go back if that fails.
-fn search(states: Vec<Vec<Cell>>, trace_count: usize) -> Option<Vec<Vec<Cell>>> {
-    if has_short_loop(&states, trace_count) {
-        return None;
+/// Returns true with the finished board left in `states`. On false, `states` is as it was.
+fn search(states: &mut [Vec<Cell>], trace_count: usize) -> bool {
+    if has_short_loop(states, trace_count) {
+        return false;
     }
     let open = states
         .iter()
@@ -228,18 +242,19 @@ fn search(states: Vec<Vec<Cell>>, trace_count: usize) -> Option<Vec<Vec<Cell>>> 
         })
         .min();
     let Some((_, i, j)) = open else {
-        return Some(states);
+        return true;
     };
     for option in states[i][j].options().to_vec() {
-        let mut trial = states.clone();
-        trial[i][j] = Cell::Done(option);
-        if propagate(&mut trial, vec![(i, j)]).is_some() {
-            if let Some(solution) = search(trial, trace_count) {
-                return Some(solution);
-            }
+        let mut undo = vec![(i, j, states[i][j].clone())];
+        states[i][j] = Cell::Done(option);
+        if propagate(states, vec![(i, j)], &mut undo).is_some() && search(states, trace_count) {
+            return true;
+        }
+        for (row, col, previous) in undo.into_iter().rev() {
+            states[row][col] = previous;
         }
     }
-    None
+    false
 }
 
 /// True if the known traces already close a loop that leaves some trace outside it.
